@@ -68,8 +68,9 @@ object RenderPostShaders {
 					ot.bind()
 				else
 					Minecraft.getMinecraft().renderEngine.bindTexture(ot)
-				prevTexture = ot
 			}
+			// objects without texture may bind their own, so next one must not rely on what was bound before them
+			prevTexture = ot
 			
 			obj.doRender()
 			obj.translations.clear()

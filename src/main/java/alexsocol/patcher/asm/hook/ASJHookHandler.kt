@@ -716,55 +716,13 @@ object ASJHookHandler {
 	@JvmStatic
 	@Hook(injectOnExit = true, returnCondition = ALWAYS)
 	fun getCollidingBoundingBoxes(world: World, entity: Entity?, aabb: AxisAlignedBB?, @ReturnValue result: List<AxisAlignedBB?>): List<AxisAlignedBB?> {
-		val size = result.size
-		if (size == 0) return result
-		
+		// nulls are rare, so only copy the list when there is something to remove
 		if (result is RandomAccess) {
-			var firstNull = -1
-			for (i in 0 until size) {
-				if (result[i] == null) {
-					firstNull = i
-					break
-				}
-			}
-			if (firstNull == -1) return result
-			
-			if (result is MutableList<*>) {
-				@Suppress("UNCHECKED_CAST")
-				val mutable = result as MutableList<AxisAlignedBB?>
-				var write = firstNull
-				for (i in (firstNull + 1) until size) {
-					val bb = mutable[i]
-					if (bb != null) mutable[write++] = bb
-				}
-				for (i in size - 1 downTo write) {
-					mutable.removeAt(i)
-				}
-				return mutable
-			}
-			
-			val filtered = ArrayList<AxisAlignedBB>(size - 1)
-			for (i in 0 until size) {
-				val bb = result[i]
-				if (bb != null) filtered.add(bb)
-			}
-			return filtered
+			for (i in result.indices) if (result[i] == null) return result.filterNotNull()
+			return result
 		}
 		
-		var hasNull = false
-		for (bb in result) {
-			if (bb == null) {
-				hasNull = true
-				break
-			}
-		}
-		if (!hasNull) return result
-		
-		val filtered = ArrayList<AxisAlignedBB>(size)
-		for (bb in result) {
-			if (bb != null) filtered.add(bb)
-		}
-		return filtered
+		return if (result.any { it == null }) result.filterNotNull() else result
 	}
 	
 	// Entity gravity fix
@@ -1177,7 +1135,13 @@ object ASJHookHandler {
 		if (!rules.hasRule(GR_DO_WEATHER_CYCLE))
 			rules.addGameRule(GR_DO_WEATHER_CYCLE, true.toString())
 		
-		return !rules.getGameRuleBooleanValue(GR_DO_WEATHER_CYCLE)
+		if (rules.getGameRuleBooleanValue(GR_DO_WEATHER_CYCLE)) return false
+		
+		// WorldServer.updateWeather sends packets while previous and current strengths differ,
+		// so stopping the cycle in the middle of a fade would make it send them every tick
+		world.prevRainingStrength = world.rainingStrength
+		world.prevThunderingStrength = world.thunderingStrength
+		return true
 	}
 	
 	// move player from non-existent dimension
