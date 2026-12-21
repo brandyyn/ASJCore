@@ -23,7 +23,6 @@ import net.minecraft.server.management.*
 import net.minecraftforge.event.entity.player.*
 import java.lang.reflect.*
 import java.util.*
-import java.util.concurrent.*
 import kotlin.math.*
 
 @Suppress("unused")
@@ -70,35 +69,16 @@ object ReachDistanceHooks {
 		stop()
 	}
 	
-	private val callerResolver: CallerResolver? = try {
-		CallerResolver()
-	} catch (t: Throwable) {
-		null
-	}
+	private val setBlockReachDistanceCallers = HashSet<Class<*>?>()
 	
-	private class CallerResolver : SecurityManager() {
-		fun getCallerClass(depth: Int): Class<*>? {
-			val ctx = classContext
-			return if (depth < ctx.size) ctx[depth] else null
-		}
+	private object CallerResolver: SecurityManager() {
+		fun getCaller(depth: Int) = classContext.getOrNull(depth)
 	}
-	
-	private val setBlockReachDistanceCallerClasses: MutableSet<Class<*>> = ConcurrentHashMap.newKeySet()
-	private val setBlockReachDistanceCallers: MutableSet<String> = ConcurrentHashMap.newKeySet()
 	
 	fun logCancel() {
-		val callerClass = callerResolver?.getCallerClass(3)
-		if (callerClass != null) {
-			if (!setBlockReachDistanceCallerClasses.add(callerClass)) return // no spam or stack trace walk as some mods do this every tick
-			val caller = Thread.currentThread().stackTrace.getOrNull(3)?.toString() ?: callerClass.name
-			ASJUtilities.warn("Cancelling attempt to set block reach distance from $caller")
-			return
-		}
+		if (!setBlockReachDistanceCallers.add(CallerResolver.getCaller(3))) return  // no spam as some do this every tick
 		
-		val caller = Thread.currentThread().stackTrace.getOrNull(3)?.toString() ?: "unknown"
-		if (!setBlockReachDistanceCallers.add(caller)) return // no spam as some do this every tick
-		
-		ASJUtilities.warn("Cancelling attempt to set block reach distance from $caller")
+		ASJUtilities.warn("Cancelling attempt to set block reach distance from ${Thread.currentThread().stackTrace[3]}")
 	}
 	
 	

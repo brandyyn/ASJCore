@@ -4,6 +4,7 @@ import alexsocol.asjlib.eventForge
 import cpw.mods.fml.common.eventhandler.SubscribeEvent
 import cpw.mods.fml.relauncher.*
 import net.minecraft.client.Minecraft
+import net.minecraft.util.ResourceLocation
 import net.minecraftforge.client.event.RenderWorldLastEvent
 
 object RenderPostShaders {
@@ -11,8 +12,6 @@ object RenderPostShaders {
 	var allowShaders = true
 	
 	val shaders = ArrayList<ShadedObject>()
-	private var shadersDirty = false
-	private var lastSortedSize = 0
 	private var renderObjectMaterialID = 0
 	
 	val nextAvailableRenderObjectMaterialID: Int
@@ -24,7 +23,7 @@ object RenderPostShaders {
 	
 	fun registerShadedObject(renobj: ShadedObject) {
 		shaders.add(renobj)
-		shadersDirty = true
+		shaders.sort()
 	}
 	
 	@SubscribeEvent
@@ -35,22 +34,16 @@ object RenderPostShaders {
 	
 	fun dispatchObjects() {
 		if (shaders.isEmpty()) return
-		if (shadersDirty || shaders.size != lastSortedSize) {
-			shaders.sort()
-			lastSortedSize = shaders.size
-			shadersDirty = false
-		}
 		
 		var post = false
 		var prevShader = 0
 		var prevMaterial = -1
-		var prevObj: ShadedObject? = null
-		var prevTexture: Any? = null
+		var prevObj = shaders[0]
+		var prevTexture: ResourceLocation? = null
 		
-		for (i in 0 until shaders.size) {
-			val obj = shaders[i]
+		for (obj in shaders) {
 			if (obj.translations.isEmpty()) continue
-			if (post && obj.materialID != prevObj!!.materialID) {
+			if (post && obj.materialID != prevObj.materialID) {
 				prevObj.postRender()
 			}
 			if (obj.shaderID != prevShader) {
@@ -69,15 +62,14 @@ object RenderPostShaders {
 				else
 					Minecraft.getMinecraft().renderEngine.bindTexture(ot)
 			}
-			// objects without texture may bind their own, so next one must not rely on what was bound before them
-			prevTexture = ot
+			prevTexture = ot // null too, as such objects may bind their own
 			
 			obj.doRender()
 			obj.translations.clear()
 			prevObj = obj
 			post = true
 		}
-		if (post) prevObj!!.postRender()
+		if (post) prevObj.postRender()
 		
 		if (prevShader != 0 && allowShaders) ASJShaderHelper.releaseShader()
 	}

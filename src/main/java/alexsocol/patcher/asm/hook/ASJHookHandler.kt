@@ -715,15 +715,7 @@ object ASJHookHandler {
 	// NPE fix
 	@JvmStatic
 	@Hook(injectOnExit = true, returnCondition = ALWAYS)
-	fun getCollidingBoundingBoxes(world: World, entity: Entity?, aabb: AxisAlignedBB?, @ReturnValue result: List<AxisAlignedBB?>): List<AxisAlignedBB?> {
-		// nulls are rare, so only copy the list when there is something to remove
-		if (result is RandomAccess) {
-			for (i in result.indices) if (result[i] == null) return result.filterNotNull()
-			return result
-		}
-		
-		return if (result.any { it == null }) result.filterNotNull() else result
-	}
+	fun getCollidingBoundingBoxes(world: World, entity: Entity?, aabb: AxisAlignedBB?, @ReturnValue result: List<AxisAlignedBB?>) = if (null in result) result.filterNotNull() else result
 	
 	// Entity gravity fix
 	// by KAIIIAK
@@ -1137,8 +1129,7 @@ object ASJHookHandler {
 		
 		if (rules.getGameRuleBooleanValue(GR_DO_WEATHER_CYCLE)) return false
 		
-		// WorldServer.updateWeather sends packets while previous and current strengths differ,
-		// so stopping the cycle in the middle of a fade would make it send them every tick
+		// otherwise WorldServer will send packets every tick if stopped mid-fade
 		world.prevRainingStrength = world.rainingStrength
 		world.prevThunderingStrength = world.thunderingStrength
 		return true
